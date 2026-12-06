@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>مختبر الفيزياء التفاعلي 3D · PHYS201 Gameplay Lab</title>
+<meta name="description" content="محاكاة ثلاثية الأبعاد وتجربة عملية تفاعلية لجميع تجارب الفيزياء: فلاتر RC و RL، رنين RLC توالي وتوازي، نقل أقصى قدرة، فجوة الطاقة، البوابات المنطقية، الترانزستور قاعدة مشتركة، والدوائر المتكاملة.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Stage -->
+  <div id="viewport" aria-label="منضدة المختبر ثلاثية الأبعاد"></div>
+  <!-- Projected 3D Device Labels -->
+  <div id="labelsOverlay" class="labels-overlay" aria-hidden="true"></div>
+
+  <!-- Floating 3D Hover Tooltip -->
+  <div id="hoverTip" class="hover-tip" hidden>
+    <div class="tip-title" id="tipTitle"></div>
+    <div class="tip-sub" id="tipSub"></div>
+  </div>
+
+  <!-- Wiring Status Banner -->
+  <div id="wireBanner" class="wire-banner" hidden>
+    <span class="pulse-dot"></span>
+    <span id="wireBannerText">اختر المنفذ الهدف لتوصيل السلك...</span>
+    <button type="button" id="cancelWireBtn" class="btn-mini">إلغاء (Esc)</button>
+  </div>
+
+  <!-- Top Game HUD -->
+  <header class="hud-top">
+    <div class="hud-left">
+      <button type="button" id="labsMenuBtn" class="hud-btn primary-glow" title="قائمة التجارب">
+        <span class="ic">🧪</span>
+        <span class="txt" id="currentLabTitle">مختبر PHYS201</span>
+        <span class="caret">▾</span>
+      </button>
+      <button type="button" id="sandboxQuickBtn" class="hud-btn sandbox-glow" title="ركّب المقاومات والأسلاك بحرية على اللوحة ثلاثية الأبعاد">
+        <span>🧩</span><span class="hide-sm">المقاومات والأسلاك 3D</span>
+      </button>
+      <div class="xp-pill" title="نقاط الخبرة والتقدم">
+        <span class="xp-star">★</span>
+        <span id="xpValue">0 XP</span>
+        <span class="xp-sep">·</span>
+        <span id="completedCount">0/9</span>
+      </div>
+    </div>
+
+    <div class="hud-center camera-bar" aria-label="زوايا الكاميرا">
+      <button type="button" class="cam-btn active" data-cam="overview">نظرة شاملة</button>
+      <button type="button" class="cam-btn" data-cam="board">لوحة التجربة</button>
+      <button type="button" class="cam-btn" data-cam="instruments">أجهزة القياس</button>
+      <button type="button" class="cam-btn" data-cam="scope">راسم الإشارة</button>
+      <button type="button" class="cam-btn" data-cam="top">منظر علوي</button>
+    </div>
+
+    <div class="hud-right">
+      <button type="button" id="flowToggleBtn" class="hud-btn active" title="إظهار تدفق الإلكترونات والتيار">
+        <span>⚡</span><span class="hide-sm">التيار 3D</span>
+      </button>
+      <button type="button" id="soundToggleBtn" class="hud-btn active" title="تفعيل/كتم المؤثرات الصوتية">
+        <span id="soundIcon">🔊</span>
+      </button>
+      <button type="button" id="themeToggleBtn" class="hud-btn" title="تبديل إضاءة المختبر">
+        <span id="themeIcon">🌙</span>
+      </button>
+      <button type="button" id="drawerToggleBtn" class="hud-btn accent-btn" title="لوحة القراءات والتحليل">
+        <span>📊</span><span class="hide-sm">البيانات والرسوم</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Labs Selector Overlay Menu -->
+  <aside id="labsMenu" class="labs-menu" hidden aria-label="اختر التجربة">
+    <div class="labs-menu-head">
+      <div>
+        <h2>المختبر التفاعلي والتركيب الحر (10 وحدات)</h2>
+        <p>اختر معمل التركيب الحر للمقاومات والأسلاك أو إحدى التجارب العملية التسع</p>
+      </div>
+      <button type="button" id="closeLabsMenu" class="close-x" aria-label="إغلاق">✕</button>
+    </div>
+    <div id="labsGrid" class="labs-grid"></div>
+  </aside>
+
+  <!-- Floating Left Mission / Quest Panel -->
+  <section id="missionCard" class="mission-card" aria-label="مهام التجربة">
+    <div class="mission-head">
+      <div class="mission-title-wrap">
+        <span class="mission-badge" id="labTagBadge">LAB</span>
+        <h3 id="missionLabName">—</h3>
+      </div>
+      <button type="button" id="collapseMissionBtn" class="icon-mini" title="طي/توسيع">▾</button>
+    </div>
+    <div id="missionBody" class="mission-body">
+      <p id="missionSummary" class="mission-desc"></p>
+      <div class="quest-progress">
+        <div class="quest-bar"><div id="questFill" class="quest-fill"></div></div>
+        <span id="questLabel" class="quest-pct">0%</span>
+      </div>
+      <ul id="questList" class="quest-list"></ul>
+      <div class="mission-actions">
+        <button type="button" id="autoWireBtn" class="act-btn cyan">⚡ توصيل تلقائي</button>
+        <button type="button" id="clearWiresBtn" class="act-btn ghost">🔌 فك للتوصيل اليدوي</button>
+        <button type="button" id="recordBtn" class="act-btn gold">📸 تسجيل قراءة</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Floating Readout Strip (Bottom Left) -->
+  <section id="liveHud" class="live-hud" aria-label="القراءات الحية">
+    <div id="liveMetrics" class="live-metrics"></div>
+  </section>
+
+  <!-- Bottom Interactive Workbench Bar (Controls & Components) -->
+  <footer id="benchBar" class="bench-bar">
+    <div class="bench-section" id="componentTrayWrap">
+      <span class="tray-label">مكونات وإعدادات الدائرة:</span>
+      <div id="benchQuickControls" class="quick-controls"></div>
+    </div>
+    <div class="bench-hint">
+      <span>🖱️ اسحب للتدوير · عجلة الماوس للتكبير · اضغط على المنافذ لتوصيل الأسلاك · اسحب المقابض لتغيير القيم</span>
+    </div>
+  </footer>
+
+  <!-- Right Slide-Out Analysis & Controls Drawer -->
+  <aside id="labDrawer" class="lab-drawer open" aria-label="لوحة التحكم والتحليل">
+    <div class="drawer-tabs">
+      <button type="button" class="dtab active" data-tab="controls">🎛️ الأجهزة والتحكم</button>
+      <button type="button" class="dtab" data-tab="data">📋 الجدول والنتائج (<span id="logCount">0</span>)</button>
+      <button type="button" class="dtab" data-tab="theory">📐 المعادلات والشرح</button>
+      <button type="button" id="closeDrawerBtn" class="close-x small" title="إخفاء اللوحة">✕</button>
+    </div>
+
+    <div class="drawer-content">
+      <!-- Tab 1: Interactive Precision Controls + Live Scope -->
+      <div class="dpanel active" id="tab-controls">
+        <div id="scopeBox" class="card-box" hidden>
+          <div class="box-head">
+            <h4>📺 شاشة راسم الإشارة (Oscilloscope)</h4>
+            <div class="scope-modes">
+              <button type="button" class="mini-pill active" id="scopeYtBtn">Y-t</button>
+              <button type="button" class="mini-pill" id="scopeXyBtn">X-Y</button>
+            </div>
+          </div>
+          <canvas id="hudScopeCanvas" height="170"></canvas>
+          <div id="scopeLegend" class="scope-legend"></div>
+        </div>
+
+        <div id="controlsHost" class="controls-host"></div>
+
+        <div id="livePlotBox" class="card-box">
+          <div class="box-head">
+            <h4 id="livePlotTitle">📈 المنحنى الحي للتجربة</h4>
+            <button type="button" id="quickRecordBtn" class="btn-mini gold">+ تسجيل نقطة</button>
+          </div>
+          <div id="livePlotHost" class="plots-host"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Logged Data Table & Live Graphs -->
+      <div class="dpanel" id="tab-data">
+        <div class="card-box">
+          <div class="box-head">
+            <h4>📊 الجدول العملي المسجّل</h4>
+            <div class="row-gap">
+              <button type="button" id="recordBtn2" class="btn-mini gold">+ تسجيل قراءة</button>
+              <button type="button" id="autoSweepBtn" class="btn-mini cyan">✨ مسح سريع</button>
+              <button type="button" id="clearLogsBtn" class="btn-mini">مسح</button>
+            </div>
+          </div>
+          <div id="dataTableWrap" class="table-wrap"></div>
+          <div id="expResultBox" class="exp-result"></div>
+        </div>
+        <div id="plotsHost" class="plots-host"></div>
+      </div>
+
+      <!-- Tab 3: Theory, Circuit Diagram & Step Guide -->
+      <div class="dpanel" id="tab-theory">
+        <div id="theoryHost" class="theory-host"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Achievement Toast -->
+  <div id="toast" class="toast" hidden>
+    <span class="toast-ic">🏆</span>
+    <div>
+      <strong id="toastTitle">تم إنجاز الخطوة!</strong>
+      <p id="toastSub"></p>
+    </div>
+  </div>
+
+  <!-- Three.js with redundant CDN fallbacks -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    if (!window.THREE) {
+      document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (!window.THREE) {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
+  <script src="js/audio.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/instruments3d.js"></script>
+  <script src="js/labs.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
